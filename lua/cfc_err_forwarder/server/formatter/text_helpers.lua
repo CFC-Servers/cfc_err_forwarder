@@ -95,6 +95,24 @@ function TextHelpers.truncate( text, max )
     end
 end
 
+--- Picks the stack frame to link to: the first addon frame, otherwise the first base game frame (not [C])
+--- @param stack DebugInfoStruct[]
+--- @return DebugInfoStruct?
+local function findSourceFrame( stack )
+    local baseFrame
+
+    for _, stackLine in ipairs( stack ) do
+        local src = stackLine.source
+        if src and src ~= "[C]" then
+            if string_sub( src, 1, 7 ) == "addons/" then return stackLine end
+
+            baseFrame = baseFrame or stackLine
+        end
+    end
+
+    return baseFrame
+end
+
 --- Gets a formatted link to view the source code
 --- @param data ErrorForwarder_QueuedError
 --- @return string
@@ -102,14 +120,10 @@ function TextHelpers.getSourceText( data )
     local sourceFile = data.luaError.sourceFile
     local sourceLine = data.luaError.sourceLine
 
-    if sourceFile == "[C]" then
-        for _, stackLine in ipairs( data.luaError.stack ) do
-            if stackLine.source ~= "[C]" then
-                sourceFile = stackLine.source
-                sourceLine = stackLine.currentline
-                break
-            end
-        end
+    local frame = findSourceFrame( data.luaError.stack or {} )
+    if frame then
+        sourceFile = frame.source
+        sourceLine = frame.currentline
     end
 
     if not sourceFile or not sourceLine then return "" end
